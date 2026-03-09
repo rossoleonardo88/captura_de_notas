@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Extrator de Notas de XML</title>
+
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+background:#f4f6f8;
+margin:0;
+padding:40px;
+text-align:center;
+}
+
+.container{
+max-width:700px;
+margin:auto;
+background:white;
+padding:30px;
+border-radius:10px;
+box-shadow:0 4px 12px rgba(0,0,0,0.1);
+}
+
+h1{
+margin-top:0;
+}
+
+#dropzone{
+border:2px dashed #888;
+padding:50px;
+margin-top:20px;
+cursor:pointer;
+border-radius:8px;
+background:#fafafa;
+}
+
+#dropzone.dragover{
+border-color:#2ecc71;
+background:#f0fff4;
+}
+
+.buttons{
+margin-top:20px;
+}
+
+button{
+padding:10px 18px;
+margin:5px;
+font-size:15px;
+border:none;
+border-radius:6px;
+cursor:pointer;
+}
+
+.btn-green{background:#2ecc71;color:white;}
+.btn-blue{background:#3498db;color:white;}
+.btn-gray{background:#555;color:white;}
+
+button:hover{
+opacity:0.9;
+}
+
+#lista{
+margin-top:25px;
+text-align:left;
+max-height:250px;
+overflow:auto;
+border:1px solid #ddd;
+padding:15px;
+border-radius:6px;
+background:#fafafa;
+font-family:monospace;
+}
+
+#contador{
+margin-top:15px;
+font-weight:bold;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Extrator de Notas Fiscais</h1>
+
+<p>Arraste XML ou ZIP contendo XML</p>
+
+<div id="dropzone">
+Clique ou arraste arquivos aqui
+<input type="file" id="files" multiple accept=".xml,.zip" hidden>
+</div>
+
+<div id="contador"></div>
+
+<div class="buttons">
+<button class="btn-blue" onclick="copiarNotas()">Copiar Notas</button>
+<button class="btn-green" onclick="exportarExcel()">Exportar Excel</button>
+<button class="btn-gray" onclick="exportarCSV()">Exportar CSV</button>
+</div>
+
+<div id="lista"></div>
+
+</div>
+
+<script>
+
+let notasSet = new Set()
+
+const dropzone = document.getElementById("dropzone")
+const fileInput = document.getElementById("files")
+
+dropzone.addEventListener("click", ()=> fileInput.click())
+
+fileInput.addEventListener("change", e=>{
+processarArquivos(e.target.files)
+})
+
+dropzone.addEventListener("dragover", e=>{
+e.preventDefault()
+dropzone.classList.add("dragover")
+})
+
+dropzone.addEventListener("dragleave", ()=>{
+dropzone.classList.remove("dragover")
+})
+
+dropzone.addEventListener("drop", e=>{
+e.preventDefault()
+dropzone.classList.remove("dragover")
+processarArquivos(e.dataTransfer.files)
+})
+
+async function processarArquivos(files){
+
+notasSet.clear()
+
+for(let file of files){
+
+if(file.name.toLowerCase().endsWith(".xml")){
+extrairNota(file.name)
+}
+
+if(file.name.toLowerCase().endsWith(".zip")){
+await processarZip(file)
+}
+
+}
+
+mostrarLista()
+
+}
+
+function extrairNota(nome){
+
+let match = nome.match(/^\d+/)
+
+if(match){
+
+let numero = parseInt(match[0]).toString()
+
+notasSet.add(numero)
+
+}
+
+}
+
+async function processarZip(file){
+
+const zip = await JSZip.loadAsync(file)
+
+const arquivos = Object.keys(zip.files)
+
+for(let nome of arquivos){
+
+if(nome.toLowerCase().endsWith(".xml")){
+extrairNota(nome.split("/").pop())
+}
+
+}
+
+}
+
+function mostrarLista(){
+
+let lista = Array.from(notasSet)
+
+lista.sort((a,b)=>a-b)
+
+document.getElementById("contador").innerText =
+lista.length + " notas fiscais únicas encontradas"
+
+let html=""
+
+lista.forEach(n=>{
+html+=n+"<br>"
+})
+
+document.getElementById("lista").innerHTML = html
+
+}
+
+function copiarNotas(){
+
+let lista = Array.from(notasSet)
+
+navigator.clipboard.writeText(lista.join("\n"))
+
+alert("Notas copiadas!")
+
+}
+
+function exportarExcel(){
+
+let lista = Array.from(notasSet)
+
+if(lista.length===0){
+alert("Nenhuma nota encontrada")
+return
+}
+
+let dados=[["Notas Fiscais"]]
+
+lista.forEach(n=>{
+dados.push([n])
+})
+
+const ws=XLSX.utils.aoa_to_sheet(dados)
+
+const wb=XLSX.utils.book_new()
+
+XLSX.utils.book_append_sheet(wb,ws,"Notas")
+
+XLSX.writeFile(wb,"notas_fiscais.xlsx")
+
+}
+
+function exportarCSV(){
+
+let lista = Array.from(notasSet)
+
+if(lista.length===0){
+alert("Nenhuma nota encontrada")
+return
+}
+
+let csv="Notas Fiscais\n"
+
+lista.forEach(n=>{
+csv+=n+"\n"
+})
+
+let blob=new Blob([csv],{type:"text/csv"})
+
+let link=document.createElement("a")
+
+link.href=URL.createObjectURL(blob)
+
+link.download="notas_fiscais.csv"
+
+link.click()
+
+}
+
+</script>
+
+</body>
+</html>
